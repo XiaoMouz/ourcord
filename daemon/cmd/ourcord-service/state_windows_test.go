@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"unsafe"
@@ -162,5 +163,32 @@ func TestDaemonCommandSecuresStateBeforeStarting(t *testing.T) {
 	assertPrivateStateDACL(t, directory)
 	if len(command.Args) < 3 || command.Args[1] != "--state-dir" || command.Args[2] != directory {
 		t.Fatalf("unexpected daemon command arguments: %v", command.Args)
+	}
+}
+
+func TestDaemonCommandControlURL(t *testing.T) {
+	t.Setenv("ProgramData", t.TempDir())
+	const custom = "http://127.0.0.1:18707/control"
+	for _, tc := range []struct{ name, value, want string }{
+		{"empty", "", ""},
+		{"whitespace", "  ", ""},
+		{"custom", custom, custom},
+		{"trimmed", " " + custom + " ", custom},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("OURCORD_CONTROL_URL", tc.value)
+			cmd, err := daemonCommand()
+			if err != nil {
+				t.Fatal(err)
+			}
+			index := slices.Index(cmd.Args, "--control-url")
+			if tc.want == "" {
+				if index >= 0 {
+					t.Fatalf("unexpected control URL override: %v", cmd.Args)
+				}
+			} else if index < 0 || index+1 >= len(cmd.Args) || cmd.Args[index+1] != tc.want {
+				t.Fatalf("want --control-url %q, got %v", tc.want, cmd.Args)
+			}
+		})
 	}
 }

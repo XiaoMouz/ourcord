@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/windows/svc"
 )
@@ -62,11 +63,15 @@ func daemonCommand() (*exec.Cmd, error) {
 		return nil, err
 	}
 	daemonPath := filepath.Join(filepath.Dir(exe), "ourcordd.exe")
-	return exec.Command(daemonPath,
+	args := []string{
 		"--state-dir", stateDir,
 		"--socket", `\\.\pipe\ourcordd`,
 		"--log-file", filepath.Join(stateDir, "daemon.log"),
-	), nil
+	}
+	if controlURL := strings.TrimSpace(os.Getenv("OURCORD_CONTROL_URL")); controlURL != "" {
+		args = append(args, "--control-url", controlURL)
+	}
+	return exec.Command(daemonPath, args...), nil
 }
 
 func main() {
