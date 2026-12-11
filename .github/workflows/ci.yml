@@ -198,7 +198,7 @@ jobs:
       # and the adapter smoke below is env-gated (skipped here).
       - run: go build ./...
       - run: go vet ./pkg/tun/...
-      - run: go test ./pkg/tun/... ./cmd/ourcordd/... ./pkg/media/...
+      - run: go test ./pkg/tun/... ./cmd/ourcordd/... ./pkg/media/... ./cmd/ourcord-service/...
       - name: Named pipe transport and client round trips
         run: |
           go test ./pkg/ipc/...
@@ -226,6 +226,8 @@ jobs:
         run: go test -run TestWintunAdapterSmoke -v ./pkg/tun/
       - name: Verify private client output permissions
         run: go test -run '^(TestEnrollDevicePersistsCredentialWithoutReturningIt|TestWriteDiagnosticsArchiveRedactsLogCredentials|TestFailedDiagnosticsExportPreservesExistingArchive|TestDiagnosticsZIPPropagatesFlushError)$' ./pkg/client
+      - name: Verify service registration and upgrade commands
+        run: go test -run '^TestConfigureService' ./cmd/ourcord-service
 
   desktop-web:
     name: Desktop (React)

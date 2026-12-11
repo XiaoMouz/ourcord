@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/windows/svc"
 )
@@ -58,18 +59,29 @@ func daemonCommand() (*exec.Cmd, error) {
 		programData = `C:\ProgramData`
 	}
 	stateDir := filepath.Join(programData, "OurCord")
-	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+	if err := secureStateDirectory(stateDir); err != nil {
 		return nil, err
 	}
 	daemonPath := filepath.Join(filepath.Dir(exe), "ourcordd.exe")
-	return exec.Command(daemonPath,
+	args := []string{
 		"--state-dir", stateDir,
 		"--socket", `\\.\pipe\ourcordd`,
 		"--log-file", filepath.Join(stateDir, "daemon.log"),
-	), nil
+	}
+	if controlURL := strings.TrimSpace(os.Getenv("OURCORD_CONTROL_URL")); controlURL != "" {
+		args = append(args, "--control-url", controlURL)
+	}
+	return exec.Command(daemonPath, args...), nil
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--configure-service" {
+		if err := configureInstalledService(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	interactive, err := svc.IsAnInteractiveSession()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
